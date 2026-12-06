@@ -1,13 +1,12 @@
 import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from '@/lib/auth';
 import Index from "./pages/Index";
 import Login from "./pages/Login";
-import Register from "./pages/Register";
 import Products from "./pages/Products";
 import Map from "./pages/Map";
 import LevelDetail from "./pages/LevelDetail";
@@ -29,7 +28,8 @@ const AppContent = () => {
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        {/* 自助注册暂时下线，旧链接跳回登录页 */}
+        <Route path="/register" element={<Navigate to="/login" replace />} />
         <Route path="/products" element={<Products />} />
         <Route path="/map" element={<Map />} />
         <Route path="/level/:levelId" element={<LevelDetail />} />

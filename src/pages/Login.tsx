@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
-import { db } from '@/lib/supabase-db';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { Compass } from 'lucide-react';
 import { toast } from 'sonner';
-import bcrypt from 'bcryptjs';
 import { useAuth } from '@/lib/auth';
 
 const Login = () => {
@@ -16,7 +14,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { t } = useAppConfig();
-  const { setAuth } = useAuth();
+  const login = useAuth((s) => s.login);
 
   const handleLogin = async () => {
     if (!username.trim() || !password.trim()) {
@@ -25,26 +23,11 @@ const Login = () => {
     }
     setLoading(true);
     try {
-      const { data: user, error } = await db
-        .from('users')
-        .select('id, username, display_name, password_hash, is_admin')
-        .eq('username', username.trim())
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (!user) {
-        toast.error('用户名或密码错误');
+      const result = await login(username, password);
+      if (!result.ok) {
+        toast.error(result.error || '用户名或密码错误');
         return;
       }
-
-      const isValid = await bcrypt.compare(password, user.password_hash);
-      if (!isValid) {
-        toast.error('用户名或密码错误');
-        return;
-      }
-
-      setAuth(user.id, user.username, user.display_name, user.is_admin);
       navigate('/products');
     } catch (err: any) {
       toast.error(err.message || '登录失败，请稍后再试');
@@ -92,13 +75,7 @@ const Login = () => {
               {loading ? '验证中...' : t('login_button', '立即开始')}
             </Button>
           </div>
-          {/* 注册入口暂时隐藏，路由 /register 保留 */}
-          <p className="text-sm text-muted-foreground" style={{ display: 'none' }}>
-            还没有账号？{' '}
-            <Link to="/register" className="text-primary underline underline-offset-2 hover:text-primary/80">
-              立即注册
-            </Link>
-          </p>
+          {/* 自助注册暂时下线：账号由管理员在 Supabase 后台 Authentication → Add user 创建 */}
         </CardContent>
       </Card>
     </div>
