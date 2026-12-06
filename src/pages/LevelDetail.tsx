@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/lib/auth';
 import { db } from '@/lib/supabase-db';
+import { supabase } from '@/integrations/supabase/client';
 import { getInheritedTags } from '@/utils/tags';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { ArrowLeft, Play, Pause, RotateCcw, BookOpen, ChevronRight } from 'lucide-react';
@@ -170,13 +171,12 @@ const LevelDetail = () => {
   const loadOtherNotes = async (offset: number) => {
     setLoadingOtherNotes(true);
     try {
-      const { data } = await db
-        .from('treasure_notes')
-        .select('id, content, created_at')
-        .eq('level_id', levelId!)
-        .neq('user_id', userId!)
-        .order('created_at', { ascending: false })
-        .range(offset, offset + OTHER_NOTES_BATCH - 1);
+      // 通过数据库函数读取：只有自己写过该关卡笔记、且开通了该产品才会返回，且不含作者信息
+      const { data } = await (supabase as any).rpc('get_other_notes', {
+        p_level_id: levelId!,
+        p_offset: offset,
+        p_limit: OTHER_NOTES_BATCH,
+      });
       const fetched = (data as any[]) || [];
       setOtherNotes(prev => offset === 0 ? fetched : [...prev, ...fetched]);
       setOtherNotesOffset(offset + fetched.length);
