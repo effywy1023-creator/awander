@@ -1,0 +1,47 @@
+# 保持 awander 的 Supabase 项目活跃
+#
+# 为什么需要：Supabase 免费版项目如果 7 天内数据库活动太少，会被自动暂停，
+#   暂停后网站无法登录。awander 在 2026 年 10–12 月被暂停过 4 次。
+# 做什么：每天随机访问 1–3 次，每次只读取一行 app_config（登录页文案）。
+#   不改任何数据，也不涉及用户信息。
+# 怎么随机：每天 3 个时间点。第 1 个一定运行，后 2 个各有 50% 概率运行；
+#   运行时再随机等待 0–20 分钟。
+# 密钥说明：用的是网站前端同一个 anon key，本来就公开在网页代码里；
+#   开启 RLS 后它只能读 app_config。
+# 失效兜底：另有一个 Claude 定时任务每天检查 Gmail，收到 Supabase 暂停预警会推送提醒。
+# 停用方法：GitHub → Actions → Keep Supabase awake → Disable workflow，或删除本文件。
+# 手动测试：Actions 页面点 Run workflow，勾选 force 会跳过随机、立即访问一次。
+
+name: Keep Supabase awake
+on:
+  schedule:
+    - cron: '23 1 * * *'   # 新加坡 09:23（每天必跑）
+    - cron: '41 7 * * *'   # 新加坡 15:41（50% 概率）
+    - cron: '7 13 * * *'   # 新加坡 21:07（50% 概率）
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '跳过随机，立即访问一次'
+        type: boolean
+        default: true
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 读取一次 app_config
+        env:
+          SUPABASE_URL: https://hshqapxfbqszqzemygkw.supabase.co
+          SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzaHFhcHhmYnFzenF6ZW15Z2t3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxOTMxMTQsImV4cCI6MjA5MTc2OTExNH0.rdCvC90LpfbsB6ZuZx0gpFFnW3BkcwWrOl04cVZLy70
+          FORCE: ${{ inputs.force }}
+          FIRST_SLOT: ${{ github.event.schedule == '23 1 * * *' }}
+        run: |
+          if [ "$FORCE" != "true" ] && [ "$FIRST_SLOT" != "true" ] && [ $((RANDOM % 2)) -eq 0 ]; then
+            echo "本次随机跳过"; exit 0
+          fi
+          if [ "$FORCE" != "true" ]; then sleep $((RANDOM % 1200)); fi
+          curl -fsS --retry 3 --retry-delay 10 \
+            "$SUPABASE_URL/rest/v1/app_config?select=key&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY"
+          echo
+          echo "访问成功"
